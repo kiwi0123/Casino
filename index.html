@@ -440,7 +440,6 @@
     inventory[itemName]--;
     if (inventory[itemName] <= 0) delete inventory[itemName];
     balance += price;
-    showToast(`💸 Sold ${itemName} for $${price}`);
     updateBalance();
     updateInventory();
     checkAchievements();
