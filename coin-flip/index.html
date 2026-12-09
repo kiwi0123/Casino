@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="stylesheet" href="../shared.css">
+  <title>Coin Flip | Casino</title>
+  <style>
+    #coin { font-size: 5em; margin: 20px; height: 1.2em; }
+    #pot { font-size: 1.3em; color: #ffd54f; min-height: 1.5em; }
+  </style>
+</head>
+<body data-home="../" data-page="coin-flip">
+<script src="../shared.js"></script>
+
+<h1>🪙 Coin Flip</h1>
+<p>Call it. Each win pays 1.95x. Win and you can cash out or let it ride for a bigger pot.</p>
+
+<div id="betRow">
+  <label for="betAmount">Bet:</label>
+  <input type="text" id="betAmount" value="10">
+</div>
+
+<div id="coin">🪙</div>
+<div id="pot"></div>
+
+<div>
+  <button id="headsBtn" class="primary" onclick="flip('H'); playClickSound()">Heads</button>
+  <button id="tailsBtn" class="primary" onclick="flip('T'); playClickSound()">Tails</button>
+  <button id="cashBtn" onclick="cashOut(); playClickSound()" disabled>Cash out</button>
+</div>
+
+<div id="balance"></div>
+<div id="message"></div>
+
+<script>
+  const MULT = 1.95;
+  let bet = 0, pot = 0, streak = 0, riding = false, flipping = false;
+
+  function setButtons() {
+    document.getElementById('headsBtn').disabled = flipping;
+    document.getElementById('tailsBtn').disabled = flipping;
+    document.getElementById('cashBtn').disabled = !riding || flipping;
+    document.getElementById('betAmount').disabled = riding || flipping;
+  }
+
+  function flip(call) {
+    if (flipping) return;
+    const msg = document.getElementById('message');
+    if (!riding) {
+      const amount = parseBet(document.getElementById('betAmount').value);
+      if (isNaN(amount)) { msg.innerText = 'Enter a valid bet (e.g. 50 or 10%).'; return; }
+      if (amount > balance) { msg.innerText = 'Not enough balance!'; return; }
+      bet = amount; pot = bet; streak = 0;
+      balance -= bet;
+      updateBalance();
+      saveGame(); // saved right away so leaving mid-ride can't refund the bet
+      riding = true;
+    }
+    flipping = true;
+    msg.innerText = '';
+    setButtons();
+    const coin = document.getElementById('coin');
+    const result = Math.random() < 0.5 ? 'H' : 'T';
+    const ticker = setInterval(() => { coin.innerText = Math.random() < 0.5 ? '🙂' : '🦅'; }, 90);
+    setTimeout(() => {
+      clearInterval(ticker);
+      coin.innerText = result === 'H' ? '🙂' : '🦅';
+      flipping = false;
+      if (result === call) {
+        streak++;
+        pot *= MULT;
+        stats.bestFlipStreak = Math.max(stats.bestFlipStreak, streak);
+        document.getElementById('pot').innerText = 'Pot: ' + money(pot) + ' (streak ' + streak + ')';
+        msg.innerText = '✅ ' + (result === 'H' ? 'Heads' : 'Tails') + '! Cash out or flip again.';
+        checkAchievements();
+        saveGame();
+      } else {
+        msg.innerText = '❌ It was ' + (result === 'H' ? 'heads' : 'tails') + '. You lost ' + money(bet) + '.';
+        document.getElementById('pot').innerText = '';
+        riding = false;
+        recordRound(bet, 0);
+      }
+      setButtons();
+    }, 1000);
+  }
+
+  function cashOut() {
+    if (!riding || flipping) return;
+    balance += pot;
+    document.getElementById('message').innerText = '💰 Cashed out ' + money(pot) + '!';
+    document.getElementById('pot').innerText = '';
+    riding = false;
+    recordRound(bet, pot);
+    setButtons();
+  }
+
+  onCasinoReady(() => { updateBalance(); setButtons(); });
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 // Caches the game's own files so it loads offline once visited.
-const CACHE = 'casino-v2';
-const FILES = ['./', 'index.html', 'updates.html', 'manifest.json', 'favicon.png',
+const CACHE = 'casino-v3';
+const FILES = ['./', 'index.html', 'shared.js', 'shared.css', 'updates.html', 'manifest.json', 'favicon.png',
+  'slot-machine/', 'blackjack/', 'roulette/', 'coin-flip/',
   'icons/icon-192x192.png', 'icons/icon-512x512.png'];
 
 self.addEventListener('install', e => {
