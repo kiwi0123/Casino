@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="stylesheet" href="../shared.css">
+  <title>Blackjack | Casino</title>
+</head>
+<body data-home="../" data-page="blackjack">
+<script src="../shared.js"></script>
+
+<h1>🃏 Blackjack</h1>
+<p>Beat the dealer without going over 21. Blackjack pays 3:2, dealer stands on 17.</p>
+
+<div>
+  <label for="betAmount">Bet:</label>
+  <input type="text" id="betAmount" value="10">
+  <button id="dealBtn" class="primary" onclick="deal(); playClickSound()">Deal</button>
+</div>
+
+<h3>Dealer <span id="dealerTotal"></span></h3>
+<div id="dealerHand" class="hand"></div>
+<h3>You <span id="playerTotal"></span></h3>
+<div id="playerHand" class="hand"></div>
+
+<div>
+  <button id="hitBtn" onclick="hit(); playClickSound()" disabled>Hit</button>
+  <button id="standBtn" onclick="stand(); playClickSound()" disabled>Stand</button>
+  <button id="doubleBtn" onclick="doubleDown(); playClickSound()" disabled>Double</button>
+</div>
+
+<div id="balance"></div>
+<div id="message"></div>
+
+<script>
+  const SUITS = ['♠', '♥', '♦', '♣'];
+  const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  let deck = [], player = [], dealer = [], bet = 0, inRound = false;
+
+  function newDeck() {
+    const d = [];
+    for (let n = 0; n < 4; n++) for (const s of SUITS) for (const r of RANKS) d.push({ r, s });
+    for (let i = d.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [d[i], d[j]] = [d[j], d[i]];
+    }
+    return d;
+  }
+
+  function draw() {
+    if (deck.length < 20) deck = newDeck();
+    return deck.pop();
+  }
+
+  function value(hand) {
+    let total = 0, aces = 0;
+    for (const c of hand) {
+      if (c.r === 'A') { aces++; total += 11; }
+      else if ('JQK'.includes(c.r) || c.r === '10') total += 10;
+      else total += parseInt(c.r);
+    }
+    while (total > 21 && aces > 0) { total -= 10; aces--; }
+    return total;
+  }
+
+  const isBlackjack = hand => hand.length === 2 && value(hand) === 21;
+
+  function cardHtml(c, hidden) {
+    if (hidden) return '<span class="card back">?</span>';
+    const red = c.s === '♥' || c.s === '♦' ? ' red' : '';
+    return '<span class="card' + red + '">' + c.r + c.s + '</span>';
+  }
+
+  function render(hideDealer) {
+    document.getElementById('playerHand').innerHTML = player.map(c => cardHtml(c)).join('');
+    document.getElementById('dealerHand').innerHTML = dealer.map((c, i) => cardHtml(c, hideDealer && i === 1)).join('');
+    document.getElementById('playerTotal').innerText = player.length ? '(' + value(player) + ')' : '';
+    document.getElementById('dealerTotal').innerText = dealer.length ? (hideDealer ? '' : '(' + value(dealer) + ')') : '';
+  }
+
+  function setButtons() {
+    document.getElementById('dealBtn').disabled = inRound;
+    document.getElementById('hitBtn').disabled = !inRound;
+    document.getElementById('standBtn').disabled = !inRound;
+    document.getElementById('doubleBtn').disabled = !inRound || player.length !== 2 || balance < bet;
+  }
+
+  function deal() {
+    if (inRound) return;
+    const msg = document.getElementById('message');
+    const amount = parseBet(document.getElementById('betAmount').value);
+    if (isNaN(amount)) { msg.innerText = 'Enter a valid bet (e.g. 50 or 10%).'; return; }
+    if (amount > balance) { msg.innerText = 'Not enough balance!'; return; }
+    bet = amount;
+    balance -= bet;
+    updateBalance();
+    saveGame(); // saved right away so refreshing mid-hand can't refund the bet
+    player = [draw(), draw()];
+    dealer = [draw(), draw()];
+    inRound = true;
+    msg.innerText = '';
+    render(true);
+    setButtons();
+    if (isBlackjack(player) || isBlackjack(dealer)) finish();
+  }
+
+  function hit() {
+    if (!inRound) return;
+    player.push(draw());
+    render(true);
+    if (value(player) > 21) finish();
+    else if (value(player) === 21) stand();
+    else setButtons();
+  }
+
+  function doubleDown() {
+    if (!inRound || player.length !== 2 || balance < bet) return;
+    balance -= bet;
+    bet *= 2;
+    updateBalance();
+    saveGame();
+    player.push(draw());
+    render(true);
+    if (value(player) > 21) finish(); else stand();
+  }
+
+  function stand() {
+    if (!inRound) return;
+    while (value(dealer) < 17) dealer.push(draw());
+    finish();
+  }
+
+  function finish() {
+    const p = value(player), d = value(dealer);
+    const msg = document.getElementById('message');
+    let payout = 0;
+    if (isBlackjack(player) && isBlackjack(dealer)) {
+      payout = bet; msg.innerText = '🤝 Both have blackjack. Push.';
+    } else if (isBlackjack(player)) {
+      payout = bet * 2.5; stats.blackjacks++; msg.innerText = '🃏 Blackjack! You won ' + money(payout - bet) + '!';
+    } else if (isBlackjack(dealer)) {
+      msg.innerText = '😬 Dealer has blackjack.';
+    } else if (p > 21) {
+      msg.innerText = '💥 Bust! You lost ' + money(bet) + '.';
+    } else if (d > 21 || p > d) {
+      payout = bet * 2; msg.innerText = '🎉 You win ' + money(bet) + '!';
+    } else if (p === d) {
+      payout = bet; msg.innerText = '🤝 Push. Your bet is returned.';
+    } else {
+      msg.innerText = '🙁 Dealer wins. You lost ' + money(bet) + '.';
+    }
+    inRound = false;
+    balance += payout;
+    render(false);
+    setButtons();
+    recordRound(bet, payout);
+  }
+
+  onCasinoReady(() => { updateBalance(); setButtons(); });
+</script>
+</body>
+</html>

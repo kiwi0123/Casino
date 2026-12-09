@@ -1,0 +1,36 @@
+/* Shared look for every game */
+body { font-family: Arial, sans-serif; text-align: center; background: #222; color: #fff; margin: 0; padding: 0 20px 40px; }
+h1 { margin-top: 20px; }
+input, button, select { font-size: 1em; padding: 10px; margin: 6px 4px; border: none; border-radius: 5px; }
+button { cursor: pointer; background: #555; color: #fff; }
+button:hover:not(:disabled) { background: #6a6a6a; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+button.primary { background: #2e7d32; }
+button.primary:hover:not(:disabled) { background: #388e3c; }
+button.danger { background: #b71c1c; }
+input { width: 110px; text-align: center; }
+#balance { margin-top: 16px; font-size: 1.5em; }
+#message { min-height: 1.6em; margin: 10px 0; font-size: 1.1em; }
+
+#topbar { position: sticky; top: 0; z-index: 9000; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; background: #181818; margin: 0 -20px 10px; padding: 6px 10px; border-bottom: 1px solid #444; }
+#topbar button, #topbar a { margin: 0; padding: 8px 10px; font-size: 0.9em; background: #444; color: #fff; border-radius: 5px; text-decoration: none; }
+#topbar #topBalance { font-weight: bold; color: #ffd54f; padding: 0 10px; }
+
+.popup-container { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; justify-content: center; align-items: center; z-index: 10000; }
+.popup-content { background: #333; padding: 24px; border-radius: 10px; text-align: center; box-shadow: 0 0 20px rgba(0,0,0,0.5); max-width: 92vw; max-height: 90vh; overflow: auto; }
+.popup-content h2 { margin-top: 0; }
+.popup-content input { width: 250px; max-width: 80vw; }
+.popup-content textarea { width: 300px; max-width: 80vw; height: 70px; font-size: 0.7em; }
+
+#toast-area { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 20000; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+.toast { background: #f9a825; color: #222; padding: 10px 18px; border-radius: 8px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+
+.stat-row { display: flex; justify-content: space-between; gap: 30px; padding: 4px 0; border-bottom: 1px solid #555; }
+.ach { text-align: left; padding: 4px 0; }
+.ach.locked { opacity: 0.45; }
+
+/* Playing cards (blackjack) */
+.hand { min-height: 90px; margin: 8px 0; }
+.card { display: inline-block; width: 58px; height: 84px; line-height: 84px; margin: 4px; background: #fff; color: #111; border-radius: 8px; font-size: 1.4em; font-weight: bold; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.card.red { color: #c62828; }
+.card.back { background: repeating-linear-gradient(45deg, #1a237e, #1a237e 6px, #283593 6px, #283593 12px); color: transparent; }

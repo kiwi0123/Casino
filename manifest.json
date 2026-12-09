@@ -1,7 +1,7 @@
 {
-  "name": "Casino Slot Machine",
-  "short_name": "Casino Game",
-  "description": "A fun casino slot machine game.",
+  "name": "Casino",
+  "short_name": "Casino",
+  "description": "Slots, blackjack, roulette and coin flip with one shared wallet.",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#222222",
