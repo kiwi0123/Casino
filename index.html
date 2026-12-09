@@ -119,6 +119,20 @@
     .popup-content input {
       width: 250px;
     }
+
+    .top-buttons { display: flex; flex-wrap: wrap; max-width: 70vw; gap: 5px; }
+    .top-buttons button { margin: 0; }
+
+    .slot.spinning { background: #666; transform: scale(0.96); transition: transform 0.1s; }
+    .slot.win { animation: winPulse 0.6s ease 2; background: #2e7d32; }
+    @keyframes winPulse { 50% { transform: scale(1.15); } }
+
+    #toast-area { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 20000; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+    .toast { background: #f9a825; color: #222; padding: 10px 18px; border-radius: 8px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+
+    .stat-row { display: flex; justify-content: space-between; gap: 30px; padding: 4px 0; border-bottom: 1px solid #555; }
+    .ach { text-align: left; padding: 4px 0; }
+    .ach.locked { opacity: 0.45; }
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/js-sha256/0.9.0/sha256.min.js"></script>
 
@@ -136,6 +150,18 @@
 <div class="top-buttons">
   <button id="buyGiftCodeBtn" onclick="showBuyGiftCodePopup(); playClickSound()">🎁 Buy Gift Code</button>
   <button id="giftCodeBtn" onclick="showGiftCodePopup(); playClickSound()">🎁 Redeem Gift Code</button>
+  <button id="dailyBtn" onclick="claimDaily(); playClickSound()">📅 Daily Bonus</button>
+  <button id="statsBtn" onclick="showStats(); playClickSound()">🏆 Stats</button>
+</div>
+
+<div id="toast-area"></div>
+
+<div id="statsPopup" class="popup-container" style="display: none;">
+  <div class="popup-content">
+    <h2>🏆 Stats &amp; Achievements</h2>
+    <div id="statsBody"></div>
+    <button onclick="hideStats(); playClickSound()">Close</button>
+  </div>
 </div>
 
 <div id="giftCodePopup" class="popup-container" style="display: none;">
@@ -220,6 +246,25 @@
   const SECRET_SAVE_KEY = 'YOUR_SECRET_SAVE_KEY_HERE';
 
   let boughtGiftCodes = new Map();
+  let spinning = false;
+  const newStats = () => ({ spins: 0, totalBet: 0, totalWon: 0, biggestWin: 0, jackpots: 0, sevens: 0 });
+  let stats = newStats();
+  let achievements = [];
+  let lastDaily = null;   // local date string YYYY-MM-DD
+  let dailyStreak = 0;
+
+  const ACHIEVEMENTS = [
+    { id: 'first_spin', name: '🎰 First Spin', desc: 'Spin the slots once', test: () => stats.spins >= 1 },
+    { id: 'spins_100', name: '🔁 Regular', desc: 'Spin 100 times', test: () => stats.spins >= 100 },
+    { id: 'spins_1000', name: '🏭 Addict', desc: 'Spin 1,000 times', test: () => stats.spins >= 1000 },
+    { id: 'jackpot', name: '🎉 Jackpot!', desc: 'Hit three of a kind', test: () => stats.jackpots >= 1 },
+    { id: 'sevens', name: '7️⃣ Lucky Sevens', desc: 'Hit triple 7s', test: () => stats.sevens >= 1 },
+    { id: 'big_win', name: '💰 High Roller', desc: 'Win $1,000 in one spin', test: () => stats.biggestWin >= 1000 },
+    { id: 'rich', name: '🤑 Ten Grand', desc: 'Reach a balance of $10,000', test: () => balance >= 10000 },
+    { id: 'collector', name: '🧺 Collector', desc: 'Own all three shop items at once', test: () => Object.keys(shopItems).every(i => (inventory[i] || 0) > 0) },
+    { id: 'streak7', name: '📅 Week Streak', desc: 'Claim the daily bonus 7 days in a row', test: () => dailyStreak >= 7 }
+  ];
+
   const blockedWords = new Set([
     "fuck", "shit", "ass", "bitch", "cunt",
     "money", "gift", "code", "jackpot",
@@ -287,6 +332,10 @@
     inventory = {};
     usedGiftCodes = new Set();
     boughtGiftCodes = new Map();
+    stats = newStats();
+    achievements = [];
+    lastDaily = null;
+    dailyStreak = 0;
     showGameScreen();
   }
 
@@ -310,6 +359,11 @@
       inventory = data.inventory;
       usedGiftCodes = new Set(data.usedGiftCodes);
       boughtGiftCodes = new Map(data.boughtGiftCodes);
+      // Newer fields: older save codes won't have them, so fall back to defaults.
+      stats = Object.assign(newStats(), data.stats || {});
+      achievements = Array.isArray(data.achievements) ? data.achievements : [];
+      lastDaily = data.lastDaily || null;
+      dailyStreak = data.dailyStreak || 0;
       showGameScreen();
     } catch (e) {
       alert(`❌ Error loading game: ${e.message}`);
@@ -370,19 +424,15 @@
     inventory[itemName] = (inventory[itemName] || 0) + 1;
     updateBalance();
     updateInventory();
+    checkAchievements();
     saveGame();
   }
 
   function sellItem() {
-    const items = Object.keys(inventory);
-    if (!items.length) {
-      alert("You have nothing to sell!");
-      return;
-    }
-    const itemName = items[0];
+    const itemName = document.getElementById('shopItem').value;
     const price = shopItems[itemName].price;
-    if (inventory[itemName] <= 0) {
-      alert("You don't have this item to sell!");
+    if (!inventory[itemName] || inventory[itemName] <= 0) {
+      alert(`You don't have a ${itemName} to sell!`);
       return;
     }
     inventory[itemName]--;
@@ -391,10 +441,12 @@
     alert(`You sold your ${itemName} for $${price}`);
     updateBalance();
     updateInventory();
+    checkAchievements();
     saveGame();
   }
 
   function spin() {
+    if (spinning) return;
     const betInput = document.getElementById('betAmount').value.trim();
     let bet;
     const msg = document.getElementById('message');
@@ -423,28 +475,57 @@
     }
 
     balance -= bet;
+    spinning = true;
+    updateBalance();
+    saveGame(); // save right away so refreshing mid-spin can't refund the bet
 
     const boostChance = getBoostMultiplier();
     const roll = () => symbols[Math.floor(Math.random() * symbols.length)];
-    let slot1 = roll();
-    let slot2 = roll();
-    let slot3 = roll();
+    let result = [roll(), roll(), roll()];
 
     if (Math.random() < boostChance) {
-      const luckySymbol = symbols[Math.floor(Math.random() * symbols.length)];
-      slot1 = slot2 = slot3 = luckySymbol;
+      const luckySymbol = roll();
+      result = [luckySymbol, luckySymbol, luckySymbol];
     }
 
-    document.getElementById('slot1').innerText = slot1;
-    document.getElementById('slot2').innerText = slot2;
-    document.getElementById('slot3').innerText = slot3;
+    animateSlots(result, () => finishSpin(bet, result));
+  }
 
+  // Reels flicker, then stop one by one. Shorter while auto-spinning.
+  function animateSlots(result, done) {
+    const fast = !!autoSpinInterval;
+    const stopAt = fast ? [150, 250, 350] : [500, 800, 1100];
+    const slots = [1, 2, 3].map(n => document.getElementById('slot' + n));
+    slots.forEach(el => { el.classList.remove('win'); el.classList.add('spinning'); });
+    const ticker = setInterval(() => {
+      slots.forEach((el, i) => {
+        if (el.classList.contains('spinning')) el.innerText = symbols[Math.floor(Math.random() * symbols.length)];
+      });
+    }, 70);
+    slots.forEach((el, i) => {
+      setTimeout(() => {
+        el.classList.remove('spinning');
+        el.innerText = result[i];
+        if (!fast) playClickSound();
+        if (i === 2) { clearInterval(ticker); done(); }
+      }, stopAt[i]);
+    });
+  }
+
+  function finishSpin(bet, result) {
+    const [slot1, slot2, slot3] = result;
+    const msg = document.getElementById('message');
     let winnings = 0;
+    stats.spins++;
+    stats.totalBet += bet;
     if (slot1 === '7️⃣' && slot2 === '7️⃣' && slot3 === '7️⃣') {
       winnings = bet * 5;
+      stats.sevens++;
+      stats.jackpots++;
       msg.innerText = `🔥 Triple 7s! You won $${winnings.toFixed(2)}!`;
     } else if (slot1 === slot2 && slot2 === slot3) {
       winnings = bet * 3.5;
+      stats.jackpots++;
       msg.innerText = `🎉 Jackpot! You won $${winnings.toFixed(2)}!`;
     } else if (slot1 === slot2 || slot2 === slot3 || slot1 === '7️⃣') {
       winnings = bet * 2;
@@ -453,8 +534,90 @@
       msg.innerText = '🙁 Try again!';
     }
 
+    if (winnings > 0) {
+      document.querySelectorAll('.slot').forEach(el => el.classList.add('win'));
+      stats.totalWon += winnings;
+      stats.biggestWin = Math.max(stats.biggestWin, winnings);
+    }
     balance += winnings;
+    spinning = false;
     updateBalance();
+    checkAchievements();
+    saveGame();
+  }
+
+  function showToast(text) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.innerText = text;
+    document.getElementById('toast-area').appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+
+  function checkAchievements() {
+    ACHIEVEMENTS.forEach(a => {
+      if (!achievements.includes(a.id) && a.test()) {
+        achievements.push(a.id);
+        showToast(`🏆 Achievement unlocked: ${a.name}`);
+      }
+    });
+  }
+
+  function showStats() {
+    const rtp = stats.totalBet > 0 ? (stats.totalWon / stats.totalBet * 100).toFixed(1) + '%' : '-';
+    const rows = [
+      ['Spins', stats.spins],
+      ['Total bet', '$' + stats.totalBet.toFixed(2)],
+      ['Total won', '$' + stats.totalWon.toFixed(2)],
+      ['Return', rtp],
+      ['Biggest win', '$' + stats.biggestWin.toFixed(2)],
+      ['Jackpots', stats.jackpots],
+      ['Triple 7s', stats.sevens],
+      ['Daily streak', dailyStreak + ' day(s)']
+    ];
+    let html = rows.map(r => `<div class="stat-row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+    html += `<h3>Achievements (${achievements.length}/${ACHIEVEMENTS.length})</h3>`;
+    html += ACHIEVEMENTS.map(a => {
+      const got = achievements.includes(a.id);
+      return `<div class="ach ${got ? '' : 'locked'}">${got ? a.name : '🔒 ???'} <small>- ${a.desc}</small></div>`;
+    }).join('');
+    document.getElementById('statsBody').innerHTML = html;
+    document.getElementById('statsPopup').style.display = 'flex';
+  }
+
+  function hideStats() {
+    document.getElementById('statsPopup').style.display = 'none';
+  }
+
+  function localDateString(d) {
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function dayDiff(a, b) {
+    const [ay, am, ad] = a.split('-').map(Number);
+    const [by, bm, bd] = b.split('-').map(Number);
+    return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86400000);
+  }
+
+  // Daily bonus: $200 on day 1, +$100 per consecutive day, capped at $1,100 (day 10+).
+  function claimDaily() {
+    if (!document.getElementById('game-content') || document.getElementById('game-content').style.display === 'none') {
+      alert('Start a game first!');
+      return;
+    }
+    const today = localDateString(new Date());
+    if (lastDaily === today) {
+      showToast('📅 Already claimed today. Come back tomorrow!');
+      return;
+    }
+    dailyStreak = (lastDaily && dayDiff(lastDaily, today) === 1) ? dailyStreak + 1 : 1;
+    lastDaily = today;
+    const reward = 200 + 100 * Math.min(dailyStreak - 1, 9);
+    balance += reward;
+    updateBalance();
+    showToast(`📅 Day ${dailyStreak} streak! +$${reward}`);
+    checkAchievements();
     saveGame();
   }
 
@@ -496,7 +659,11 @@
       balance: balance,
       inventory: inventory,
       boughtGiftCodes: Array.from(boughtGiftCodes.entries()),
-      usedGiftCodes: Array.from(usedGiftCodes)
+      usedGiftCodes: Array.from(usedGiftCodes),
+      stats: stats,
+      achievements: achievements,
+      lastDaily: lastDaily,
+      dailyStreak: dailyStreak
     };
     const stateString = JSON.stringify(state);
     const code = btoa(stateString);
@@ -652,6 +819,9 @@
       }
       return { type: 'money', amount: rewardAmount };
     }
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker failed:', err));
   }
 </script>
 
