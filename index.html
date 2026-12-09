@@ -402,6 +402,7 @@
 
   function updateShopDropdown() {
     const select = document.getElementById('shopItem');
+    const selected = select.value; // keep the player's choice when prices refresh
     select.innerHTML = '';
     for (let item in shopItems) {
       const price = shopItems[item].price;
@@ -411,6 +412,7 @@
       option.textContent = `${emoji} ${item} - $${price}`;
       select.appendChild(option);
     }
+    if (selected && shopItems[selected]) select.value = selected;
   }
 
   function buyItem() {
@@ -438,7 +440,6 @@
     inventory[itemName]--;
     if (inventory[itemName] <= 0) delete inventory[itemName];
     balance += price;
-    alert(`You sold your ${itemName} for $${price}`);
     updateBalance();
     updateInventory();
     checkAchievements();
