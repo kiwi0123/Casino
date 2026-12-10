@@ -285,7 +285,16 @@
       result = [luckySymbol, luckySymbol, luckySymbol];
     }
 
-    animateSlots(result, () => finishSpin(bet, result));
+    if (modeIs('7777777')) result = ['7️⃣', '7️⃣', '7️⃣'];
+    else if (modeIs('cursed')) {
+      // three different symbols, no 7 up front, so nothing in finishSpin can pay out
+      const pool = symbols.filter(x => x !== '7️⃣').sort(() => Math.random() - 0.5);
+      result = pool.slice(0, 3);
+    }
+
+    // Paradox: a second, contradicting outcome is shown; the better of the two pays.
+    const alt = modeIs('paradox') ? [roll(), roll(), roll()] : null;
+    animateSlots(result, () => finishSpin(bet, result, alt));
   }
 
   // Reels flicker, then stop one by one. Shorter while auto-spinning.
@@ -309,27 +318,33 @@
     });
   }
 
-  function finishSpin(bet, result) {
-    const [slot1, slot2, slot3] = result;
+  function scoreSpin(bet, [slot1, slot2, slot3]) {
+    if (slot1 === '7️⃣' && slot2 === '7️⃣' && slot3 === '7️⃣')
+      return { winnings: bet * 5, sevens: 1, jackpots: 1, text: '🔥 Triple 7s!' };
+    if (slot1 === slot2 && slot2 === slot3)
+      return { winnings: bet * 3.5, sevens: 0, jackpots: 1, text: '🎉 Jackpot!' };
+    if (slot1 === slot2 || slot2 === slot3 || slot1 === '7️⃣')
+      return { winnings: bet * 2, sevens: 0, jackpots: 0, text: '😊 Nice!' };
+    return { winnings: 0, sevens: 0, jackpots: 0, text: '🙁 Try again!' };
+  }
+
+  function finishSpin(bet, result, alt) {
     const msg = document.getElementById('message');
-    let winnings = 0;
     stats.spins++;
     stats.totalBet += bet;
-    if (slot1 === '7️⃣' && slot2 === '7️⃣' && slot3 === '7️⃣') {
-      winnings = bet * 5;
-      stats.sevens++;
-      stats.jackpots++;
-      msg.innerText = `🔥 Triple 7s! You won $${winnings.toFixed(2)}!`;
-    } else if (slot1 === slot2 && slot2 === slot3) {
-      winnings = bet * 3.5;
-      stats.jackpots++;
-      msg.innerText = `🎉 Jackpot! You won $${winnings.toFixed(2)}!`;
-    } else if (slot1 === slot2 || slot2 === slot3 || slot1 === '7️⃣') {
-      winnings = bet * 2;
-      msg.innerText = `😊 Nice! You won $${winnings.toFixed(2)}!`;
+    let r = scoreSpin(bet, result);
+    if (alt) {
+      // Paradox mode: two contradicting outcomes at once, the better one pays.
+      const r2 = scoreSpin(bet, alt);
+      msg.innerText = `♾️ ${result.join('')} says "${r.text}" but ${alt.join('')} says "${r2.text}". ` +
+        (r2.winnings > r.winnings ? `The paradox pays the better one: $${r2.winnings.toFixed(2)}!` : `The paradox pays the better one: $${r.winnings.toFixed(2)}!`);
+      if (r2.winnings > r.winnings) r = r2;
     } else {
-      msg.innerText = '🙁 Try again!';
+      msg.innerText = r.winnings > 0 ? `${r.text} You won $${r.winnings.toFixed(2)}!` : r.text;
     }
+    const winnings = r.winnings;
+    stats.sevens += r.sevens;
+    stats.jackpots += r.jackpots;
 
     if (winnings > 0) {
       document.querySelectorAll('.slot').forEach(el => el.classList.add('win'));

@@ -93,7 +93,16 @@
     spinning = true;
     document.getElementById('spinBtn').disabled = true;
     msg.innerText = '';
-    const n = Math.floor(Math.random() * 37);
+    let n = Math.floor(Math.random() * 37);
+    let n2 = null;   // paradox: a second, contradicting result
+    if (modeIs('zero')) n = 0;
+    else if (modeIs('cursed')) { const losers = [...Array(37).keys()].filter(x => !choice.win(x)); if (losers.length) n = losers[Math.floor(Math.random() * losers.length)]; }
+    else if (modeIs('paradox')) {
+      // one number that wins your bet and one that loses it, shown together
+      const all = [...Array(37).keys()];
+      const w = all.filter(x => choice.win(x)), l = all.filter(x => !choice.win(x));
+      if (w.length && l.length) { n = w[Math.floor(Math.random() * w.length)]; n2 = l[Math.floor(Math.random() * l.length)]; }
+    }
     const res = document.getElementById('result');
     const ticker = setInterval(() => {
       const r = Math.floor(Math.random() * 37);
@@ -101,12 +110,12 @@
     }, 70);
     setTimeout(() => {
       clearInterval(ticker);
-      res.innerText = n; res.className = colorOf(n);
+      res.innerText = n2 === null ? n : n + ' & ' + n2; res.className = colorOf(n);
       let payout = 0;
       if (choice.win(n)) {
         payout = bet * choice.mult;
         if (choice.straight) stats.straights++;
-        msg.innerText = '🎉 ' + n + ' wins! You won ' + money(payout - bet) + '!';
+        msg.innerText = (n2 === null ? '🎉 ' + n + ' wins!' : '♾️ ' + n + ' wins AND ' + n2 + ' loses. The paradox pays the win!') + ' You won ' + money(payout - bet) + '!';
       } else {
         msg.innerText = '🙁 ' + n + '. You lost ' + money(bet) + '.';
       }

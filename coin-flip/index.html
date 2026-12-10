@@ -63,18 +63,22 @@
     msg.innerText = '';
     setButtons();
     const coin = document.getElementById('coin');
-    const result = Math.random() < 0.5 ? 'H' : 'T';
+    let result = Math.random() < 0.5 ? 'H' : 'T';
+    const paradox = modeIs('paradox');
+    if (modeIs('heads')) result = 'H';
+    else if (modeIs('cursed')) result = call === 'H' ? 'T' : 'H';
+    else if (paradox) result = call;   // it lands as both, so your call is always one of the two answers
     const ticker = setInterval(() => { coin.innerText = Math.random() < 0.5 ? '🙂' : '🦅'; }, 90);
     setTimeout(() => {
       clearInterval(ticker);
-      coin.innerText = result === 'H' ? '🙂' : '🦅';
+      coin.innerText = paradox ? '🙂🦅' : result === 'H' ? '🙂' : '🦅';
       flipping = false;
       if (result === call) {
         streak++;
         pot *= MULT;
         stats.bestFlipStreak = Math.max(stats.bestFlipStreak, streak);
         document.getElementById('pot').innerText = 'Pot: ' + money(pot) + ' (streak ' + streak + ')';
-        msg.innerText = '✅ ' + (result === 'H' ? 'Heads' : 'Tails') + '! Cash out or flip again.';
+        msg.innerText = paradox ? '♾️ Heads AND tails! The paradox counts your call. Cash out or flip again.' : '✅ ' + (result === 'H' ? 'Heads' : 'Tails') + '! Cash out or flip again.';
         checkAchievements();
         saveGame();
       } else {

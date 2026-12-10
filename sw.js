@@ -1,5 +1,5 @@
 // Caches the game's own files so it loads offline once visited.
-const CACHE = 'casino-v3';
+const CACHE = 'casino-v4';
 const FILES = ['./', 'index.html', 'shared.js', 'shared.css', 'updates.html', 'manifest.json', 'favicon.png',
   'slot-machine/', 'blackjack/', 'roulette/', 'coin-flip/',
   'icons/icon-192x192.png', 'icons/icon-512x512.png'];

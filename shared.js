@@ -10,6 +10,19 @@ let stats = newStats();
 let achievements = [];
 let lastDaily = null;   // local date string YYYY-MM-DD
 let dailyStreak = 0;
+let mode = null;        // special save-code mode, see SPECIAL_CODES
+
+// Typed into the "Load a save code" box instead of a real save. Each one switches a
+// rigged mode on (your balance and progress are kept). The mode is stored in your save code.
+const SPECIAL_CODES = {
+  '7777777': { name: '7️⃣ Triple Sevens', desc: 'Slots always land triple 7s.' },
+  'paradox': { name: '♾️ Paradox', desc: 'Every result comes out as two contradicting answers, and you are paid for the better one.' },
+  'zero':    { name: '🟢 Zero', desc: 'Roulette always lands on 0.' },
+  'heads':   { name: '🙂 Heads Only', desc: 'The coin always lands heads.' },
+  'cursed':  { name: '💀 Cursed', desc: 'Slots never match, the coin always disagrees with you, roulette never hits your bet.' },
+  'normal':  { name: 'Normal', desc: 'Back to fair games.' }
+};
+const modeIs = m => mode === m;
 
 const shopItems = {
   "Lucky Charm": { base: 50, price: 50 },
@@ -60,7 +73,7 @@ function recordRound(bet, payout) {
 // ---------- save / load ----------
 function encodeSave() {
   return btoa(JSON.stringify({
-    balance, inventory, stats, achievements, lastDaily, dailyStreak,
+    balance, inventory, stats, achievements, lastDaily, dailyStreak, mode,
     boughtGiftCodes: Array.from(boughtGiftCodes.entries()),
     usedGiftCodes: Array.from(usedGiftCodes)
   }));
@@ -80,6 +93,7 @@ function applySave(code) {
   achievements = Array.isArray(data.achievements) ? data.achievements : [];
   lastDaily = data.lastDaily || null;
   dailyStreak = data.dailyStreak || 0;
+  mode = (data.mode in SPECIAL_CODES && data.mode !== 'normal') ? data.mode : null;
 }
 
 function saveGame() {
@@ -91,7 +105,7 @@ function saveGame() {
 
 function resetGame() {
   balance = 100; inventory = {}; usedGiftCodes = new Set(); boughtGiftCodes = new Map();
-  stats = newStats(); achievements = []; lastDaily = null; dailyStreak = 0;
+  stats = newStats(); achievements = []; lastDaily = null; dailyStreak = 0; mode = null;
 }
 
 function updateBalance() {
@@ -295,6 +309,16 @@ function copySaveCode() {
 
 function loadFromInput() {
   const code = document.getElementById('loadCodeInput').value.trim();
+  const special = SPECIAL_CODES[code.toLowerCase()];
+  if (special) {
+    const key = code.toLowerCase();
+    mode = key === 'normal' ? null : key;
+    saveGame();
+    document.getElementById('saveMsg').innerText = `✨ ${special.name}: ${special.desc}`;
+    document.getElementById('loadCodeInput').value = '';
+    showToast(`${special.name} on`);
+    return;
+  }
   try {
     if (!code) throw new Error('Paste a save code first');
     applySave(code);
